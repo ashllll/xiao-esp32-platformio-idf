@@ -59,6 +59,14 @@ def main() -> int:
     parser.add_argument("--flash", action="store_true", help="Explicitly authorize a firmware upload")
     parser.add_argument("--json-output", action="store_true")
     args = parser.parse_args()
+    if args.heartbeats < 1 or not 0 < args.timeout < float("inf"):
+        emit(
+            {"status": "failed", "stage": "arguments",
+             "error": "--heartbeats must be at least 1 and --timeout must be positive and finite"},
+            args.json_output,
+        )
+        return 2
+
     pio = shutil.which("pio")
     if not pio:
         emit(

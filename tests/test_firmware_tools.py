@@ -164,6 +164,24 @@ class PackageTests(unittest.TestCase):
 
 
 class HardwareCliTests(unittest.TestCase):
+    def test_invalid_limits_never_invoke_platformio(self) -> None:
+        script = Path(__file__).resolve().parents[1] / "scripts" / "verify_hardware.py"
+        with tempfile.TemporaryDirectory() as directory:
+            pio = Path(directory) / "pio"
+            pio.write_text('#!/bin/sh\necho invoked > "$0.called"\nexit 1\n', encoding="utf-8")
+            pio.chmod(0o755)
+            for option in ("--heartbeats=0", "--heartbeats=-1", "--timeout=0", "--timeout=-1",
+                           "--timeout=nan", "--timeout=inf", "--timeout=-inf"):
+                with self.subTest(option=option):
+                    result = subprocess.run(
+                        [sys.executable, str(script), "--environment", "xiao_esp32s3",
+                         "--port", "test-port", "--flash", "--json-output", option],
+                        capture_output=True, text=True, env={**os.environ, "PATH": directory},
+                    )
+                    self.assertFalse(pio.with_suffix(".called").exists())
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(json.loads(result.stdout)["stage"], "arguments")
+
     def test_json_error_when_platformio_is_missing(self) -> None:
         script = Path(__file__).resolve().parents[1] / "scripts" / "verify_hardware.py"
         environment = os.environ.copy()
