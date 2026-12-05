@@ -37,6 +37,8 @@ python3 scripts/verify_hardware.py \
   --json-output
 ```
 
+`--heartbeats` 必须是至少 1 的整数；`--timeout` 是大于 0 的有限秒数。超出范围会在查找端口、复位或烧录之前被拒绝。
+
 不带 `--flash` 时，脚本可以复位并读取设备，但不会写入持久存储。成功结果必须同时包含正确板型、Flash/PSRAM 容量、READY v1 和严格递增的 heartbeat。
 
 ## 与交付包绑定的验收
