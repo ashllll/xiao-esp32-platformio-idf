@@ -1,0 +1,7 @@
+LUMEN UI framework
+https://github.com/Xulijun180/LUMEN/tree/d89f3036bf45f0130d521c443d49cbbc04fa4b47
+
+The core, widgets, fonts and u8g2 drawing sources are from this revision.
+LICENSE.upstream contains the upstream AGPL-3.0 license. The u8g2 sources
+and fonts retain their embedded copyright and license notices.
+The ESP-IDF component definition is local. The SSD1306 port lives in src/app_ui.c.

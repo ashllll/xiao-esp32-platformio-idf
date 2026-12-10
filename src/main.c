@@ -6,6 +6,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "app_ui.h"
 #include "xiao_board.h"
 #include "xiao_pins.h"
 
@@ -45,10 +46,21 @@ void app_main(void)
      */
     ESP_LOGI(TAG, "XIAO_RUNTIME_READY version=1 board=%s", xiao_board_name());
 
+#if defined(XIAO_ESP32S3)
+    esp_err_t app_err = xiao_app_start();
+    if (app_err != ESP_OK) {
+        ESP_LOGW(TAG, "Environment display startup failed: %s", esp_err_to_name(app_err));
+    }
+#endif
+
     uint32_t heartbeat_count = 0;
     while (true) {
         if (heartbeat_led) {
-            ESP_ERROR_CHECK(xiao_board_led_toggle());
+            esp_err_t led_err = xiao_board_led_toggle();
+            if (led_err != ESP_OK) {
+                ESP_LOGW(TAG, "LED toggle failed: %s (heartbeat continues)",
+                         esp_err_to_name(led_err));
+            }
         }
         ++heartbeat_count;
         ESP_LOGI(TAG, "heartbeat count=%" PRIu32 " uptime_ms=%" PRId64,

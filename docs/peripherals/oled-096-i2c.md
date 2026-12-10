@@ -41,6 +41,12 @@ SSD1306 的 I²C 事务包含控制字节：
 - 任何 ESP Registry 或 GitHub 显示驱动都要固定版本、检查许可证，并确认明确支持 ESP-IDF 6 和实际控制器。
 - 不要把 Arduino 的 `Wire`、Adafruit_GFX 或 U8g2 示例误写成本项目可直接编译的依赖。
 
+## XIAO 扩展底板的板载屏
+
+本工程的单色屏 UI 默认使用 [LUMEN](https://github.com/Xulijun180/LUMEN)。XIAO ESP32-S3 环境将 LUMEN 的 128×64 单色帧缓冲按页发送给板载 SSD1306。初始化使用 0xA0 和 0xC0，对应 [Seeed 官方示例](https://wiki.seeedstudio.com/cn/Seeeduino-XIAO-Expansion-Board/) 的 `setFlipMode(1)`。显示地址默认为 0x3C，启动时也识别 0x3D。
+
+面板在同一页固定显示温湿度与空气质量结论：首行温度与湿度，中间一行大字为 AQI-UBA 结论词，下方 TVOC 与 eCO₂ 读数；传感器未就绪时结论词换成 WAITING/WARM-UP/STARTUP/INVALID/ERROR/OFFLINE，读数显示 `--` 占位符，无需按键切换。实际安装方向、可读性和实机采样仍需在目标扩展板上验收。上文的控制器识别步骤适用于单独购买的通用屏。
+
 ## 最小验证
 
 1. 断电检查 VCC/GND 排列和 I²C 上拉电压。

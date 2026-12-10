@@ -28,7 +28,7 @@ English documentation: [ashllll.github.io/xiao-esp32-platformio-idf/en/](https:/
 | 范围 | 已提供内容 |
 |---|---|
 | 板卡 | XIAO ESP32C3、ESP32S3、ESP32C6 的独立 PlatformIO 环境和统一 D0–D10 符号 |
-| 固件 | ESP-IDF 6.0.1、启动时芯片/Flash/PSRAM 自检、USB 日志和 LED 心跳 |
+| 固件 | ESP-IDF 6.0.1、启动时芯片/Flash/PSRAM 自检、USB 日志和 LED 心跳；S3 接 Expansion Base 时用 LUMEN 框架把 SHT40/ENS160 读数仅显示在自带 OLED 上 |
 | 外设 | I²C、SPI、UART、GPIO、ADC、PWM，以及 ADS1115 和空气/环境传感器接入指南 |
 | 文档 | MkDocs Material 中英双语站点、官方资料索引、外设页模板和严格链接/导航/翻译配对检查 |
 | 交付 | 三板 CI 构建、可追溯 manifest、SHA-256 校验和、完整 Flash 参数 |
@@ -41,7 +41,7 @@ English documentation: [ashllll.github.io/xiao-esp32-platformio-idf/en/](https:/
 | DFRobot Fermion ENS160（SEN0515） | AQI、TVOC、基于气体响应推算的 eCO₂ | eCO₂ 不是 NDIR/光声方式直接测量的 CO₂；要处理预热、首次启动和有效性状态 |
 | Sensirion SGP41 / 通用 GY-SGP41 | 原始 VOC、NOx 信号；配合 Gas Index Algorithm 生成 VOC/NOx Index | 不输出 TVOC ppm、eCO₂ 或 CO₂；通用模块的稳压和电平转换能力必须按实物核对 |
 | Sensirion SHT40 / Qwiic 模块 | 温度、相对湿度，可为气体传感器提供环境补偿 | 常见地址为 `0x44`，但具体后缀可能使用 `0x45`/`0x46`；Qwiic 总线按 3.3 V 使用 |
-| 0.96 寸 128×64 I²C OLED | 单色图形显示 | 商品名不能确定 SSD1306/SH1106；先识别控制器、地址和模块电路 |
+| XIAO 扩展底板的 128×64 I²C OLED | 板载环境监测屏 | S3 固件采用 LUMEN（AGPL-3.0）和 SSD1306 页寻址 |
 | TI OPT101 / 优信电子模块 | 模拟光功率信号 | 未经光谱与参考仪器标定不能直接称为 lux；输出必须符合 XIAO ADC 范围 |
 
 详细接线、寄存器流程、预热条件和一手来源见[外围设备手册](https://ashllll.github.io/xiao-esp32-platformio-idf/peripherals/)。这些器件用于环境趋势与空气质量评估，不能替代生命安全、消防、燃气泄漏或合规 CO₂ 报警设备。
@@ -61,6 +61,12 @@ English documentation: [ashllll.github.io/xiao-esp32-platformio-idf/en/](https:/
 - macOS 或 Linux；本项目在 Apple Silicon `darwin_arm64` 上验证。
 - Python 3、Git，以及可创建虚拟环境的 Python 安装。
 - 固定依赖：PlatformIO Core 6.1.19、Espressif32 Platform 7.0.1、ESP-IDF 6.0.1、MkDocs 1.6.1、Material 9.7.7。
+
+## S3 扩展板环境屏
+
+将 XIAO ESP32-S3 插入 Seeed XIAO 扩展底板。SHT40、ENS160 和板载 OLED 共用 D4/SDA（GPIO5）、D5/SCL（GPIO6）及 GND。传感器模块的供电和 I²C 上拉需与 3.3 V 逻辑匹配。构建该组合使用 `pio run -e xiao_esp32s3`。
+
+测量值只显示在板载 OLED 上。SHT40 提供温度和相对湿度，也为 ENS160 提供环境补偿。ENS160 给出 AQI、TVOC（ppb）和估算的 eCO₂（ppm）。面板底行显示两个传感器各自的状态，暂不可用的数值显示为 `--`。[扩展底板说明](https://wiki.seeedstudio.com/cn/Seeeduino-XIAO-Expansion-Board/) · [显示实现](docs/peripherals/oled-096-i2c.md)
 
 ## 快速开始
 

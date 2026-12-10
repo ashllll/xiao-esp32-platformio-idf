@@ -8,6 +8,8 @@
 ### Added
 
 - Waveshare ESP32-C6-LCD-1.47 LCD 真机验收通过：ST7789 初始化、彩条、文字、棋盘格、纯白、渐变、背光 PWM 控制。
+- XIAO ESP32-S3 搭配 XIAO 扩展底板时，使用 LUMEN 在板载 OLED 上显示 SHT40 温湿度、ENS160 空气质量和传感器状态。
+- 环境屏改为状态优先的固定单屏：大字给出 AQI-UBA 结论词（EXCELLENT 到 UNHEALTHY），传感器未就绪时换成 WAITING/WARM-UP/STARTUP/INVALID/ERROR/OFFLINE，读数显示 -- 占位符。
 
 ### Added
 
