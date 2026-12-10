@@ -13,6 +13,26 @@ import subprocess
 
 MAX_FIRMWARE_BYTES = 768 * 1024
 
+# Pre-compiled regex patterns for validate_runtime_log (avoid re-compilation on
+# every call when processing large serial logs).
+_FATAL_PATTERNS = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        r"Guru Meditation Error",
+        r"ESP_ERROR_CHECK failed",
+        r"abort\(\) was called",
+        r"assert failed:",
+        r"Core\s+\d+\s+panic'ed",
+        r"Stack canary watchpoint triggered",
+        r"watchdog (?:got triggered|timeout)",
+        r"Interrupt wdt timeout",
+        r"Brownout detector was triggered",
+    )
+)
+_RE_FLASH = re.compile(r"SPI Flash Size\s*:\s*(\d+)MB", re.IGNORECASE)
+_RE_PSRAM = re.compile(r"Found\s+(\d+)MB PSRAM", re.IGNORECASE)
+_RE_HEARTBEAT = re.compile(r"heartbeat count=(\d+)")
+
 
 @dataclass(frozen=True)
 class BoardProfile:
@@ -46,7 +66,7 @@ def select_espressif_port(devices: list[dict[str, str]]) -> str:
         device["port"]
         for device in devices
         if "VID:PID=303A:" in device.get("hwid", "").upper()
-        and device.get("port", "").startswith("/dev/cu.")
+        and device.get("port")
     ]
     if len(matches) != 1:
         raise ValidationError(
@@ -61,19 +81,9 @@ def validate_runtime_log(
     """Validate a complete boot log and return machine-readable observations."""
     if required_heartbeats < 1:
         raise ValidationError("required_heartbeats must be at least 1")
-    fatal_patterns = (
-        r"Guru Meditation Error",
-        r"ESP_ERROR_CHECK failed",
-        r"abort\(\) was called",
-        r"assert failed:",
-        r"Core\s+\d+\s+panic'ed",
-        r"Stack canary watchpoint triggered",
-        r"watchdog (?:got triggered|timeout)",
-        r"Interrupt wdt timeout",
-        r"Brownout detector was triggered",
-    )
+    fatal_patterns = _FATAL_PATTERNS
     for pattern in fatal_patterns:
-        match = re.search(pattern, text, re.IGNORECASE)
+        match = pattern.search(text)
         if match:
             raise ValidationError(f"runtime failure marker found: {match.group(0)}")
 
@@ -81,13 +91,13 @@ def validate_runtime_log(
     if ready not in text:
         raise ValidationError(f"missing READY marker for {profile.board_name}")
 
-    flash_matches = [int(value) for value in re.findall(r"SPI Flash Size\s*:\s*(\d+)MB", text)]
+    flash_matches = [int(value) for value in _RE_FLASH.findall(text)]
     if profile.flash_mb not in flash_matches:
         raise ValidationError(
             f"Flash mismatch: expected {profile.flash_mb} MB, observed {flash_matches}"
         )
 
-    psram_matches = [int(value) for value in re.findall(r"Found\s+(\d+)MB PSRAM", text)]
+    psram_matches = [int(value) for value in _RE_PSRAM.findall(text)]
     if profile.psram_mb and profile.psram_mb not in psram_matches:
         raise ValidationError(
             f"PSRAM mismatch: expected {profile.psram_mb} MB, observed {psram_matches}"
@@ -96,7 +106,7 @@ def validate_runtime_log(
     # Only accept heartbeats emitted after this boot's READY marker. Serial
     # buffers may contain complete lines from the firmware that ran before reset.
     runtime_text = text.rsplit(ready, 1)[1]
-    counts = [int(value) for value in re.findall(r"heartbeat count=(\d+)", runtime_text)]
+    counts = [int(value) for value in _RE_HEARTBEAT.findall(runtime_text)]
     if len(counts) < required_heartbeats:
         raise ValidationError(
             f"expected {required_heartbeats} heartbeats, observed {len(counts)}"

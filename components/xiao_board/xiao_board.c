@@ -6,6 +6,7 @@
 #include "esp_chip_info.h"
 #include "esp_flash.h"
 #include "esp_log.h"
+#include "freertos/portmacro.h"
 #include "xiao_pins.h"
 #if XIAO_EXPECTS_PSRAM
 #include "esp_psram.h"
@@ -29,6 +30,8 @@
 #endif
 
 static bool s_led_on;
+static bool s_initialized;
+static portMUX_TYPE s_led_mux = portMUX_INITIALIZER_UNLOCKED;
 static const char *TAG = "xiao_board";
 
 #if defined(XIAO_ESP32C3)
@@ -97,7 +100,14 @@ esp_err_t xiao_board_validate(xiao_board_diagnostics_t *diagnostics)
 
 esp_err_t xiao_board_init(void)
 {
+    __sync_synchronize(); /* Acquire barrier — pair with the release writes below. */
+    if (s_initialized) {
+        return ESP_OK;
+    }
+
     if (!xiao_board_has_user_led()) {
+        s_initialized = true;
+        __sync_synchronize(); /* Ensure visibility across cores (S3). */
         return ESP_OK;
     }
 
@@ -108,11 +118,23 @@ esp_err_t xiao_board_init(void)
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
+    /* Note: gpio_config is idempotent — safe to re-enter if led_set fails
+     * and init is retried. */
     esp_err_t err = gpio_config(&cfg);
     if (err == ESP_OK) {
         err = xiao_board_led_set(false);
     }
+    if (err == ESP_OK) {
+        s_initialized = true;
+        __sync_synchronize(); /* Ensure visibility across cores (S3). */
+    }
     return err;
+}
+
+bool xiao_board_is_initialized(void)
+{
+    __sync_synchronize(); /* Pair with the write barrier in init. */
+    return s_initialized;
 }
 
 esp_err_t xiao_board_led_set(bool on)
@@ -122,16 +144,34 @@ esp_err_t xiao_board_led_set(bool on)
     }
 
     int level = on ? XIAO_BOARD_LED_ACTIVE_LEVEL : 1 - XIAO_BOARD_LED_ACTIVE_LEVEL;
+    portENTER_CRITICAL(&s_led_mux);
     esp_err_t err = gpio_set_level(XIAO_BOARD_LED_PIN, level);
     if (err == ESP_OK) {
         /* Only update software state on successful GPIO write; on failure the
          * hardware state is unchanged, so the software state stays aligned. */
         s_led_on = on;
     }
+    portEXIT_CRITICAL(&s_led_mux);
     return err;
 }
 
 esp_err_t xiao_board_led_toggle(void)
 {
-    return xiao_board_led_set(!s_led_on);
+    if (!xiao_board_has_user_led()) {
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+
+    /* Read-modify-write must be atomic to prevent a TOCTOU race when called
+     * from multiple FreeRTOS tasks.  Inline the GPIO write here instead of
+     * calling xiao_board_led_set() to avoid nesting the same spinlock. */
+    portENTER_CRITICAL(&s_led_mux);
+    bool new_state = !s_led_on;
+    int level = new_state ? XIAO_BOARD_LED_ACTIVE_LEVEL
+                          : 1 - XIAO_BOARD_LED_ACTIVE_LEVEL;
+    esp_err_t err = gpio_set_level(XIAO_BOARD_LED_PIN, level);
+    if (err == ESP_OK) {
+        s_led_on = new_state;
+    }
+    portEXIT_CRITICAL(&s_led_mux);
+    return err;
 }

@@ -92,6 +92,48 @@ class RuntimeLogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "expected 2 heartbeats"):
             validate_runtime_log(log, PROFILES["xiao_esp32c3"], 2)
 
+    def test_minimum_single_heartbeat_passes(self) -> None:
+        log = "\n".join(
+            [
+                "SPI Flash Size : 4MB",
+                "XIAO_RUNTIME_READY version=1 board=Seeed Studio XIAO ESP32C3",
+                "heartbeat count=1",
+            ]
+        )
+        result = validate_runtime_log(log, PROFILES["xiao_esp32c3"], 1)
+        self.assertEqual(result["heartbeat_count"], 1)
+
+    def test_zero_required_heartbeats_fails(self) -> None:
+        log = "SPI Flash Size : 4MB\nXIAO_RUNTIME_READY version=1 board=Seeed Studio XIAO ESP32C3"
+        with self.assertRaisesRegex(ValidationError, "at least 1"):
+            validate_runtime_log(log, PROFILES["xiao_esp32c3"], 0)
+
+    def test_valid_c6_log(self) -> None:
+        heartbeats = "\n".join(f"heartbeat count={v} uptime_ms={v * 1000}" for v in range(1, 6))
+        log = "\n".join(
+            [
+                "SPI Flash Size : 4MB",
+                "XIAO_RUNTIME_READY version=1 board=Seeed Studio XIAO ESP32C6",
+                heartbeats,
+            ]
+        )
+        result = validate_runtime_log(log, PROFILES["xiao_esp32c6"], 5)
+        self.assertEqual(result["board_name"], "Seeed Studio XIAO ESP32C6")
+        self.assertEqual(result["flash_mb"], 4)
+        self.assertEqual(result["psram_mb"], 0)
+
+    def test_no_psram_for_c3_passes(self) -> None:
+        """C3 has psram_mb=0; absence of PSRAM log line should not fail."""
+        log = "\n".join(
+            [
+                "SPI Flash Size : 4MB",
+                "XIAO_RUNTIME_READY version=1 board=Seeed Studio XIAO ESP32C3",
+                "heartbeat count=1",
+            ]
+        )
+        result = validate_runtime_log(log, PROFILES["xiao_esp32c3"], 1)
+        self.assertEqual(result["psram_mb"], 0)
+
 
 class PortSelectionTests(unittest.TestCase):
     def test_selects_only_native_espressif_port(self) -> None:
@@ -100,6 +142,20 @@ class PortSelectionTests(unittest.TestCase):
             {"port": "/dev/cu.usbmodem1", "hwid": "USB VID:PID=303A:1001"},
         ]
         self.assertEqual(select_espressif_port(devices), "/dev/cu.usbmodem1")
+
+    def test_selects_linux_ttyacm_port(self) -> None:
+        devices = [
+            {"port": "/dev/ttyUSB0", "hwid": "n/a"},
+            {"port": "/dev/ttyACM0", "hwid": "USB VID:PID=303A:1001"},
+        ]
+        self.assertEqual(select_espressif_port(devices), "/dev/ttyACM0")
+
+    def test_selects_windows_com_port(self) -> None:
+        devices = [
+            {"port": "COM3", "hwid": "n/a"},
+            {"port": "COM5", "hwid": "USB VID:PID=303A:1001"},
+        ]
+        self.assertEqual(select_espressif_port(devices), "COM5")
 
     def test_refuses_ambiguous_ports(self) -> None:
         devices = [

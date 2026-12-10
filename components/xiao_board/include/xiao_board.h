@@ -42,8 +42,12 @@ typedef struct {
  */
 esp_err_t xiao_board_validate(xiao_board_diagnostics_t *diagnostics);
 
-/* Configure the user LED GPIO. Safe to call on boards without a user LED. */
+/* Configure the user LED GPIO. Safe to call on boards without a user LED.
+ * Idempotent: returns ESP_OK immediately on subsequent calls. */
 esp_err_t xiao_board_init(void);
+
+/* True after xiao_board_init() has completed successfully. */
+bool xiao_board_is_initialized(void);
 
 /* Drive the user LED. Returns ESP_ERR_NOT_SUPPORTED on boards without one. */
 esp_err_t xiao_board_led_set(bool on);
